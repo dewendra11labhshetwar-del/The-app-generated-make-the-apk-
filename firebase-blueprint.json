@@ -1,0 +1,271 @@
+{
+  "entities": {
+    "CropPlan": {
+      "title": "CropPlan",
+      "description": "Farmer's seasonal sowing date, status, plot area, and variety note for a specific crop.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the farmer owning this crop plan."
+        },
+        "cropId": {
+          "type": "string",
+          "description": "Crop identifier (soybean, cotton, turmeric, gram, wheat, jowar)."
+        },
+        "sowingDateMillis": {
+          "type": "integer",
+          "description": "Planned or actual sowing date in epoch milliseconds."
+        },
+        "sown": {
+          "type": "boolean",
+          "description": "Whether sowing has been completed for this crop."
+        },
+        "areaAcres": {
+          "type": "number",
+          "description": "Planned plot area in acres."
+        },
+        "varietyNote": {
+          "type": "string",
+          "description": "Chosen cultivar or plot note."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the crop plan was created (submit FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the crop plan was last updated (submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "cropId",
+        "sowingDateMillis",
+        "sown",
+        "areaAcres",
+        "varietyNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CompletedStep": {
+      "title": "CompletedStep",
+      "description": "Tracks completion of a seed treatment, fertilizer dose, stage task, or spray step.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the farmer."
+        },
+        "cropId": {
+          "type": "string",
+          "description": "Crop identifier."
+        },
+        "stepId": {
+          "type": "string",
+          "description": "Step identifier within the crop guide."
+        },
+        "stepType": {
+          "type": "string",
+          "enum": ["SEED_TREATMENT", "FERTILIZER", "STAGE", "SPRAY"],
+          "description": "Category of agronomic step."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when marked complete (submit FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "cropId",
+        "stepId",
+        "stepType",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ActionPoint": {
+      "title": "ActionPoint",
+      "description": "Farmer's custom yield/field action note with Gemini impact analysis (front-side upside, downside risk, causes, verdict, and alternative).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the farmer."
+        },
+        "cropId": {
+          "type": "string",
+          "description": "Crop identifier."
+        },
+        "sectionName": {
+          "type": "string",
+          "enum": ["SOWING", "SEED_TREATMENT", "FERTILIZER", "STAGE_CARE", "SPRAYING"],
+          "description": "Crop guidance section."
+        },
+        "pointText": {
+          "type": "string",
+          "description": "Planned farming action or yield note entered by the farmer."
+        },
+        "plantEffect": {
+          "type": "string",
+          "description": "Expected physiological effect on the plant and farm."
+        },
+        "upsideHelps": {
+          "type": "string",
+          "description": "How this action helps crop yield and vigor."
+        },
+        "downsideRisks": {
+          "type": "string",
+          "description": "Potential harm or downside risks to the plant."
+        },
+        "possibleCauses": {
+          "type": "string",
+          "description": "Agronomic causes behind the risk or outcome."
+        },
+        "verdict": {
+          "type": "string",
+          "description": "Recommended, Proceed with Caution, or Avoid / Modify."
+        },
+        "alternativeSuggestion": {
+          "type": "string",
+          "description": "Safer or more effective agronomic alternative."
+        },
+        "userDecision": {
+          "type": "string",
+          "enum": ["PLANNED", "REVIEW", "APPLIED", "ALTERNATIVE", "SKIPPED"],
+          "description": "Farmer's final decision for this action point."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (submit FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "cropId",
+        "sectionName",
+        "pointText",
+        "plantEffect",
+        "upsideHelps",
+        "downsideRisks",
+        "possibleCauses",
+        "verdict",
+        "alternativeSuggestion",
+        "userDecision",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Diagnosis": {
+      "title": "Diagnosis",
+      "description": "Plant deficiency diagnosis from leaf photo and/or voice/text symptom search.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the farmer."
+        },
+        "cropName": {
+          "type": "string",
+          "description": "Display name of the diagnosed crop."
+        },
+        "symptomQuery": {
+          "type": "string",
+          "description": "Spoken or typed plant symptoms."
+        },
+        "photoUri": {
+          "type": "string",
+          "description": "Optional local photo URI reference selected by the farmer."
+        },
+        "deficiencyTitle": {
+          "type": "string",
+          "description": "Diagnosed nutrient deficiency or pest/disease title."
+        },
+        "nutrientOrCause": {
+          "type": "string",
+          "description": "Primary nutrient deficit or causal agent."
+        },
+        "severity": {
+          "type": "string",
+          "description": "Severity level (e.g. Mild, Moderate, High Watch)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed symptom and deficiency explanation."
+        },
+        "remedySteps": {
+          "type": "string",
+          "description": "Newline-separated corrective treatment steps."
+        },
+        "precautions": {
+          "type": "string",
+          "description": "Newline-separated field precautions."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when diagnosed (submit FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "cropName",
+        "symptomQuery",
+        "deficiencyTitle",
+        "nutrientOrCause",
+        "severity",
+        "description",
+        "remedySteps",
+        "precautions",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/cropPlans/{cropId}": {
+      "schema": {
+        "$ref": "#/entities/CropPlan"
+      },
+      "description": "User-scoped crop sowing plan documents keyed by cropId."
+    },
+    "/users/{userId}/completedSteps/{stepKey}": {
+      "schema": {
+        "$ref": "#/entities/CompletedStep"
+      },
+      "description": "User-scoped completed checklist steps keyed by cropId_stepId."
+    },
+    "/users/{userId}/actionPoints/{pointId}": {
+      "schema": {
+        "$ref": "#/entities/ActionPoint"
+      },
+      "description": "User-scoped custom yield action points and AI impact analyses."
+    },
+    "/users/{userId}/diagnoses/{diagnosisId}": {
+      "schema": {
+        "$ref": "#/entities/Diagnosis"
+      },
+      "description": "User-scoped plant deficiency photo and voice diagnosis history."
+    }
+  }
+}

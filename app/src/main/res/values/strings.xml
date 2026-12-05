@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">KrishiPlan</string>
+    <string name="season_plan_year">2027–2028 Guidance Book</string>
+    <string name="nav_home">Planner</string>
+    <string name="nav_spray">Sprays</string>
+    <string name="nav_guide">Guide Book</string>
+    <string name="nav_scanner">Plant Scan</string>
+    <string name="kharif_title">Kharif 2027</string>
+    <string name="kharif_subtitle">Monsoon Sowing · Jun – Oct</string>
+    <string name="rabi_title">Rabi 2027–28</string>
+    <string name="rabi_subtitle">Winter Sowing · Sep – Mar</string>
+    <string name="tab_overview">Sowing &amp; Seed</string>
+    <string name="tab_fertilizer">Fertilizer</string>
+    <string name="tab_stages">Day-Wise Plan</string>
+    <string name="tab_spraying">Spray Schedule</string>
+    <string name="tab_my_points">My Points &amp; Impact</string>
+    <string name="live_ai_notice">Live Gemini Agronomy AI active for your 2027–2028 Guidance Book.</string>
+    <string name="cd_kharif_banner">Lush Kharif 2027 season fields with soybean, cotton, and turmeric crops</string>
+    <string name="cd_rabi_banner">Golden Rabi 2027–28 season fields with wheat, gram, and jowar crops</string>
+    <string name="cd_scan_guide">Botanical crop leaf inspection guide</string>
+    <string name="cd_selected_leaf">Uploaded plant photo for deficiency diagnosis</string>
+    <string name="cd_voice_search">Speak plant symptoms for voice search</string>
+    <string name="cd_back">Navigate back</string>
+</resources>

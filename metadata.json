@@ -1,0 +1,6 @@
+{
+  "name": "KrishiPlan",
+  "description": "2027-2028 Kharif & Rabi farming guidance book with custom yield points, upside/downside impact analysis, stage schedules, and plant deficiency scan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

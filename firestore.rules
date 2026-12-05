@@ -1,0 +1,160 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Validation Helpers ---
+    function isValidCropPlan(data, userId, cropId) {
+      return data.userId is string && data.userId == userId &&
+             data.cropId is string && data.cropId == cropId && data.cropId.size() <= 64 &&
+             data.sowingDateMillis is int && data.sowingDateMillis >= 0 &&
+             data.sown is bool &&
+             data.areaAcres is number && data.areaAcres >= 0.1 && data.areaAcres <= 1000.0 &&
+             data.varietyNote is string && data.varietyNote.size() <= 120;
+    }
+
+    function isValidCompletedStep(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.cropId is string && data.cropId.size() >= 1 && data.cropId.size() <= 64 &&
+             data.stepId is string && data.stepId.size() >= 1 && data.stepId.size() <= 80 &&
+             data.stepType is string && data.stepType in ['SEED_TREATMENT', 'FERTILIZER', 'STAGE', 'SPRAY'];
+    }
+
+    function isValidActionPoint(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.cropId is string && data.cropId.size() >= 1 && data.cropId.size() <= 64 &&
+             data.sectionName is string && data.sectionName in ['SOWING', 'SEED_TREATMENT', 'FERTILIZER', 'STAGE_CARE', 'SPRAYING'] &&
+             data.pointText is string && data.pointText.size() >= 1 && data.pointText.size() <= 400 &&
+             data.plantEffect is string && data.plantEffect.size() >= 1 && data.plantEffect.size() <= 1000 &&
+             data.upsideHelps is string && data.upsideHelps.size() >= 1 && data.upsideHelps.size() <= 1000 &&
+             data.downsideRisks is string && data.downsideRisks.size() >= 1 && data.downsideRisks.size() <= 1000 &&
+             data.possibleCauses is string && data.possibleCauses.size() >= 1 && data.possibleCauses.size() <= 1000 &&
+             data.verdict is string && data.verdict.size() >= 1 && data.verdict.size() <= 60 &&
+             data.alternativeSuggestion is string && data.alternativeSuggestion.size() >= 1 && data.alternativeSuggestion.size() <= 1000 &&
+             data.userDecision is string && data.userDecision in ['PLANNED', 'REVIEW', 'APPLIED', 'ALTERNATIVE', 'SKIPPED'];
+    }
+
+    function isValidDiagnosis(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 80 &&
+             data.symptomQuery is string && data.symptomQuery.size() >= 1 && data.symptomQuery.size() <= 500 &&
+             (!('photoUri' in data) || data.photoUri == null || (data.photoUri is string && data.photoUri.size() <= 1000)) &&
+             data.deficiencyTitle is string && data.deficiencyTitle.size() >= 1 && data.deficiencyTitle.size() <= 160 &&
+             data.nutrientOrCause is string && data.nutrientOrCause.size() >= 1 && data.nutrientOrCause.size() <= 160 &&
+             data.severity is string && data.severity.size() >= 1 && data.severity.size() <= 60 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 2000 &&
+             data.remedySteps is string && data.remedySteps.size() >= 1 && data.remedySteps.size() <= 2000 &&
+             data.precautions is string && data.precautions.size() >= 1 && data.precautions.size() <= 2000;
+    }
+
+    // --- User-Scoped Subcollections ---
+    match /users/{userId} {
+      match /cropPlans/{cropId} {
+        allow get: if isOwner(userId) && isValidId(cropId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(cropId) &&
+                         incoming().keys().hasAll(['userId', 'cropId', 'sowingDateMillis', 'sown', 'areaAcres', 'varietyNote', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'cropId', 'sowingDateMillis', 'sown', 'areaAcres', 'varietyNote', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidCropPlan(incoming(), userId, cropId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(cropId) &&
+                         isValidCropPlan(incoming(), userId, cropId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().cropId == existing().cropId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['sowingDateMillis', 'sown', 'areaAcres', 'varietyNote', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(cropId);
+      }
+
+      match /completedSteps/{stepKey} {
+        allow get: if isOwner(userId) && isValidId(stepKey);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(stepKey) &&
+                         incoming().keys().hasAll(['userId', 'cropId', 'stepId', 'stepType', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'cropId', 'stepId', 'stepType', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidCompletedStep(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(stepKey);
+      }
+
+      match /actionPoints/{pointId} {
+        allow get: if isOwner(userId) && isValidId(pointId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(pointId) &&
+                         incoming().keys().hasAll(['userId', 'cropId', 'sectionName', 'pointText', 'plantEffect', 'upsideHelps', 'downsideRisks', 'possibleCauses', 'verdict', 'alternativeSuggestion', 'userDecision', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'cropId', 'sectionName', 'pointText', 'plantEffect', 'upsideHelps', 'downsideRisks', 'possibleCauses', 'verdict', 'alternativeSuggestion', 'userDecision', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidActionPoint(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(pointId) &&
+                         isValidActionPoint(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['userDecision', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(pointId);
+      }
+
+      match /diagnoses/{diagnosisId} {
+        allow get: if isOwner(userId) && isValidId(diagnosisId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(diagnosisId) &&
+                         incoming().keys().hasAll(['userId', 'cropName', 'symptomQuery', 'deficiencyTitle', 'nutrientOrCause', 'severity', 'description', 'remedySteps', 'precautions', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'cropName', 'symptomQuery', 'photoUri', 'deficiencyTitle', 'nutrientOrCause', 'severity', 'description', 'remedySteps', 'precautions', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidDiagnosis(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(diagnosisId);
+      }
+    }
+  }
+}
