@@ -23,10 +23,12 @@ jobs:
 
       - name: Configure Android 36.1 SDK and licenses
         run: |
+          set +o pipefail
           ANDROID_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           mkdir -p "$ANDROID_SDK/licenses"
           printf "24333f8a63b6825ea9c5514f83c2829b004d1fee\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n" > "$ANDROID_SDK/licenses/android-sdk-license"
           printf "84831b9409646a918e30573bab4c9c91346d8abd\n" > "$ANDROID_SDK/licenses/android-sdk-preview-license"
+          printf "33b6a2b64607f11b759f320ef9dff4ae5c47d97a\n" > "$ANDROID_SDK/licenses/google-gdk-license"
 
           echo "ANDROID_HOME=$ANDROID_SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK" >> "$GITHUB_ENV"
@@ -41,14 +43,18 @@ jobs:
           fi
 
           if [ -n "$SDK_BIN" ]; then
-            yes | "$SDK_BIN" --sdk_root="$ANDROID_SDK" --licenses >/dev/null 2>&1 || true
-            yes | "$SDK_BIN" --sdk_root="$ANDROID_SDK" "platforms;android-36" "platforms;android-36.1" "build-tools;36.0.0" "platform-tools"
+            printf 'y\n%.0s' {1..30} | "$SDK_BIN" --sdk_root="$ANDROID_SDK" --licenses >/dev/null 2>&1 || true
+            printf 'y\n%.0s' {1..30} | "$SDK_BIN" --sdk_root="$ANDROID_SDK" "platforms;android-36" "build-tools;36.0.0" "platform-tools" || true
+            printf 'y\n%.0s' {1..30} | "$SDK_BIN" --sdk_root="$ANDROID_SDK" "platforms;android-36.1" || true
           fi
 
       - name: Prepare debug keystore and env
         run: |
           if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
             tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
+          fi
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
           if [ ! -f .env ] && [ -f .env.example ]; then
             cp .env.example .env
