@@ -128,7 +128,7 @@ fun AuthScreen(
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(
-                            text = "2027–2028 FARMING GUIDANCE BOOK",
+                            text = "MY PERSONAL CROP NOTEBOOK",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -141,7 +141,7 @@ fun AuthScreen(
                         color = Color.White
                     )
                     Text(
-                        text = "Simple 4-digit PIN access to track your Kharif 2027 & Rabi 2027–28 schedule.",
+                        text = "Your private crop notebook. Write & save your mind points by crop and section anytime.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.9f)
                     )
@@ -169,7 +169,7 @@ fun AuthScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Enter only your basic details and a 4-digit PIN. No email or mobile verification needed.",
+                            text = "Set your name and a 4-digit PIN to save and access your crop notebook anytime.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -251,7 +251,7 @@ fun AuthScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                             }
-                            Text("Save & Open Guidance Book")
+                            Text("Save & Open My Notebook")
                         }
 
                         if (authState.canReturnToPin) {
@@ -280,7 +280,7 @@ fun AuthScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "${authState.farmName} · 2027–28 Crop Plan",
+                                    text = "${authState.farmName} · Crop Notebook",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -322,7 +322,7 @@ fun AuthScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                             }
-                            Text("Unlock My Guidance Book")
+                            Text("Unlock My Notebook")
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))

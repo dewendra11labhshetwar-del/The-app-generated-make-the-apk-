@@ -5,7 +5,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ActiveFarmerSession
 import com.example.data.FarmingRepository
-import com.example.data.FirebaseAiPlantRepository
 import com.example.data.local.KrishiDatabase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,8 +29,7 @@ sealed interface AuthUiState {
 
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = FarmingRepository(
-        dao = KrishiDatabase.getInstance(application).cropPlanDao(),
-        aiRepository = FirebaseAiPlantRepository(application)
+        dao = KrishiDatabase.getInstance(application).cropPlanDao()
     )
 
     private val _authState = MutableStateFlow<AuthUiState>(AuthUiState.Loading)

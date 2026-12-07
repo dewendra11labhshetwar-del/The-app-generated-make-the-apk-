@@ -12,14 +12,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Agriculture
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.DocumentScanner
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.outlined.Agriculture
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.DocumentScanner
-import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +32,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -53,27 +56,30 @@ import androidx.navigation.navArgument
 import com.example.data.ActiveFarmerSession
 import com.example.data.CropCatalog
 import com.example.data.FarmingRepository
-import com.example.data.FirebaseAiPlantRepository
+import com.example.data.PdfExportScope
 import com.example.data.configureAppCheck
 import com.example.data.local.KrishiDatabase
 import com.example.model.CropPlanRecord
+import com.example.model.CropSection
+import com.example.ui.components.GeminiImpactSheet
+import com.example.ui.components.PdfExportDialog
+import com.example.ui.components.PdfExportTarget
+import com.example.ui.screens.AllNotesScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CropDetailScreen
-import com.example.ui.screens.GuidanceBookScreen
+import com.example.ui.screens.GeminiAdvisorWorkspace
 import com.example.ui.screens.HomePlannerScreen
-import com.example.ui.screens.PlantScanScreen
-import com.example.ui.screens.SprayHubScreen
+import com.example.ui.screens.MyTasksScreen
 import com.example.ui.theme.KrishiPlanTheme
 import com.example.viewmodel.AuthUiState
 import com.example.viewmodel.AuthViewModel
-import com.example.viewmodel.DiagnosisHistoryUiState
+import com.example.viewmodel.GeminiAdvisorViewModel
 import com.example.viewmodel.PlannerViewModel
-import com.example.viewmodel.ScannerViewModel
 
 const val ROUTE_HOME = "home"
-const val ROUTE_SPRAYS = "sprays"
-const val ROUTE_GUIDE = "guide"
-const val ROUTE_SCANNER = "scanner"
+const val ROUTE_NOTES = "notes"
+const val ROUTE_TASKS = "tasks"
+const val ROUTE_GEMINI = "gemini"
 const val ROUTE_CROP_DETAIL = "crop_detail"
 
 private data class TopDestination(
@@ -93,36 +99,33 @@ private val TOP_DESTINATIONS = listOf(
         testTag = "nav_planner"
     ),
     TopDestination(
-        route = ROUTE_SPRAYS,
-        labelRes = R.string.nav_spray,
-        selectedIcon = Icons.Filled.CalendarMonth,
-        unselectedIcon = Icons.Outlined.CalendarMonth,
-        testTag = "nav_sprays"
+        route = ROUTE_NOTES,
+        labelRes = R.string.nav_notes,
+        selectedIcon = Icons.AutoMirrored.Filled.MenuBook,
+        unselectedIcon = Icons.AutoMirrored.Outlined.MenuBook,
+        testTag = "nav_notes"
     ),
     TopDestination(
-        route = ROUTE_GUIDE,
-        labelRes = R.string.nav_guide,
-        selectedIcon = Icons.Filled.MenuBook,
-        unselectedIcon = Icons.Outlined.MenuBook,
-        testTag = "nav_guide"
+        route = ROUTE_TASKS,
+        labelRes = R.string.nav_tasks,
+        selectedIcon = Icons.Filled.Checklist,
+        unselectedIcon = Icons.Outlined.Checklist,
+        testTag = "nav_tasks"
     ),
     TopDestination(
-        route = ROUTE_SCANNER,
-        labelRes = R.string.nav_scanner,
-        selectedIcon = Icons.Filled.DocumentScanner,
-        unselectedIcon = Icons.Outlined.DocumentScanner,
-        testTag = "nav_scanner"
+        route = ROUTE_GEMINI,
+        labelRes = R.string.nav_gemini,
+        selectedIcon = Icons.Filled.AutoAwesome,
+        unselectedIcon = Icons.Outlined.AutoAwesome,
+        testTag = "nav_gemini"
     )
 )
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // STEP 1: Configure App Check with launch intent before UI, ViewModels, or AI Logic calls
+        // Configure Firebase App Check with launch intent before any UI or ViewModels.
         configureAppCheck(this, intent)
-
-        // STEP 2: Enable Edge-to-Edge & compose 4-digit PIN gated UI
         enableEdgeToEdge()
         setContent {
             KrishiPlanTheme {
@@ -197,37 +200,22 @@ fun KrishiPlanApp(
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY])
                 val dao = KrishiDatabase.getInstance(app).cropPlanDao()
-                val repo = FarmingRepository(
-                    dao = dao,
-                    aiRepository = FirebaseAiPlantRepository(app)
-                )
+                val repo = FarmingRepository(dao = dao)
                 PlannerViewModel(repo)
             }
         }
     )
 
-    val scannerViewModel: ScannerViewModel = viewModel(
-        key = "scanner_${session.uid}",
-        factory = viewModelFactory {
-            initializer {
-                val app = checkNotNull(this[APPLICATION_KEY])
-                val dao = KrishiDatabase.getInstance(app).cropPlanDao()
-                val repo = FarmingRepository(
-                    dao = dao,
-                    aiRepository = FirebaseAiPlantRepository(app)
-                )
-                ScannerViewModel(repo)
-            }
-        }
+    val geminiViewModel: GeminiAdvisorViewModel = viewModel(
+        key = "gemini_${session.uid}"
     )
 
     val plannerUiState by plannerViewModel.uiState.collectAsStateWithLifecycle()
-    val actionImpactState by plannerViewModel.actionImpactState.collectAsStateWithLifecycle()
-    val cropSearchState by plannerViewModel.cropSearchState.collectAsStateWithLifecycle()
-    val historyState by scannerViewModel.historyState.collectAsStateWithLifecycle()
-    val savedDiagnosisCount = (historyState as? DiagnosisHistoryUiState.Success)?.records?.size ?: 0
+    val noteSaveState by plannerViewModel.noteSaveState.collectAsStateWithLifecycle()
+    val geminiUiState by geminiViewModel.uiState.collectAsStateWithLifecycle()
+    var activePdfTarget by remember { mutableStateOf<PdfExportTarget?>(null) }
 
-    val showTopLevelNav = currentRoute in setOf(ROUTE_HOME, ROUTE_SPRAYS, ROUTE_GUIDE, ROUTE_SCANNER)
+    val showTopLevelNav = currentRoute in setOf(ROUTE_HOME, ROUTE_NOTES, ROUTE_TASKS, ROUTE_GEMINI)
 
     val navigateTopLevel: (String) -> Unit = { route ->
         navController.navigate(route) {
@@ -303,58 +291,88 @@ fun KrishiPlanApp(
                             uiState = plannerUiState,
                             onSelectSeason = plannerViewModel::selectSeason,
                             onOpenCrop = { cropId ->
+                                plannerViewModel.clearNoteSaveState()
                                 navController.navigate("$ROUTE_CROP_DETAIL/$cropId")
                             },
-                            onOpenScanner = { navigateTopLevel(ROUTE_SCANNER) },
+                            onExportCompletePdf = { scope ->
+                                activePdfTarget = PdfExportTarget.FarmOverview(scope)
+                            },
                             onPersistPickedLogo = plannerViewModel::persistLogoUri,
-                            onAddCustomCrop = { name, localName, season, days, window, varieties, seedRate, spacing, npk, logoPath, notes ->
+                            onAddCustomCrop = { name, localName, season, logoPath, initialNote ->
                                 plannerViewModel.addCustomCrop(
                                     name = name,
                                     localName = localName,
                                     season = season,
-                                    durationDays = days,
-                                    sowingWindow = window,
-                                    recommendedVarieties = varieties,
-                                    seedRatePerAcre = seedRate,
-                                    spacing = spacing,
-                                    npkRatioPerAcre = npk,
                                     logoPath = logoPath,
-                                    notes = notes
+                                    initialNote = initialNote
                                 )
                             },
                             onDismissError = plannerViewModel::clearSyncError
                         )
                     }
-                    composable(ROUTE_SPRAYS) {
-                        SprayHubScreen(
-                            uiState = plannerUiState,
-                            onSelectFilter = plannerViewModel::selectSpraySeasonFilter,
-                            onToggleSpray = { cropId, sprayId ->
-                                plannerViewModel.toggleStepCompletion(cropId, sprayId, "SPRAY")
-                            },
-                            onOpenCrop = { cropId ->
-                                navController.navigate("$ROUTE_CROP_DETAIL/$cropId")
-                            }
-                        )
-                    }
-                    composable(ROUTE_GUIDE) {
-                        GuidanceBookScreen(
+                    composable(ROUTE_NOTES) {
+                        AllNotesScreen(
                             session = session,
                             uiState = plannerUiState,
-                            savedDiagnosisCount = savedDiagnosisCount,
-                            cropSearchState = cropSearchState,
                             onOpenCrop = { cropId ->
+                                plannerViewModel.clearNoteSaveState()
                                 navController.navigate("$ROUTE_CROP_DETAIL/$cropId")
                             },
-                            onSearchCropInfo = plannerViewModel::searchCropInfo,
-                            onPromoteSearchToPlan = plannerViewModel::promoteSearchToPlan,
-                            onDeleteSearch = plannerViewModel::deleteSearchHistory,
-                            onClearSearchState = plannerViewModel::clearSearchResult,
+                            onAskGemini = { crop, note ->
+                                val sec = CropSection.entries.firstOrNull { it.name == note.sectionName }
+                                    ?: CropSection.FULL_CYCLE
+                                geminiViewModel.inspectPointInSheet(
+                                    crop = crop,
+                                    section = sec,
+                                    pointText = note.pointText,
+                                    plan = plannerUiState.plansByCropId[crop.id]
+                                )
+                            },
+                            onExportCompletePdf = { scope ->
+                                activePdfTarget = PdfExportTarget.FarmOverview(scope)
+                            },
+                            onUpdateNoteStatus = plannerViewModel::updateNoteStatus,
+                            onEditNote = plannerViewModel::editMindNote,
+                            onDeleteNote = plannerViewModel::deleteNote,
                             onLogout = onLogout
                         )
                     }
-                    composable(ROUTE_SCANNER) {
-                        PlantScanScreen(viewModel = scannerViewModel)
+                    composable(ROUTE_TASKS) {
+                        MyTasksScreen(
+                            uiState = plannerUiState,
+                            onSelectSeasonFilter = plannerViewModel::selectTaskSeasonFilter,
+                            onOpenCrop = { cropId ->
+                                plannerViewModel.clearNoteSaveState()
+                                navController.navigate("$ROUTE_CROP_DETAIL/$cropId")
+                            },
+                            onAskGemini = { crop, note ->
+                                val sec = CropSection.entries.firstOrNull { it.name == note.sectionName }
+                                    ?: CropSection.FULL_CYCLE
+                                geminiViewModel.inspectPointInSheet(
+                                    crop = crop,
+                                    section = sec,
+                                    pointText = note.pointText,
+                                    plan = plannerUiState.plansByCropId[crop.id]
+                                )
+                            },
+                            onExportTasksPdf = {
+                                activePdfTarget = PdfExportTarget.FarmOverview(PdfExportScope.TASKS_ONLY)
+                            },
+                            onUpdateNoteStatus = plannerViewModel::updateNoteStatus,
+                            onEditNote = plannerViewModel::editMindNote,
+                            onDeleteNote = plannerViewModel::deleteNote
+                        )
+                    }
+                    composable(ROUTE_GEMINI) {
+                        GeminiAdvisorWorkspace(
+                            crops = plannerUiState.crops,
+                            plansByCropId = plannerUiState.plansByCropId,
+                            savedNotes = plannerUiState.notes,
+                            geminiUiState = geminiUiState,
+                            onAskGemini = geminiViewModel::askPointImpact,
+                            onSendFollowUp = geminiViewModel::sendFollowUp,
+                            onClearConversation = geminiViewModel::clearConversation
+                        )
                     }
                     composable(
                         route = "$ROUTE_CROP_DETAIL/{cropId}",
@@ -366,38 +384,55 @@ fun KrishiPlanApp(
                             ?: CropPlanRecord(
                                 id = crop.id,
                                 cropId = crop.id,
-                                sowingDateMillis = CropCatalog.defaultSowingMillis(crop),
+                                sowingDateMillis = 0L,
                                 sown = false
                             )
-                        val cropPoints = plannerUiState.actionPoints.filter { it.cropId == crop.id }
-                        val cropSearches = plannerUiState.searchHistory.filter { it.cropId == crop.id }
+                        val cropNotes = plannerUiState.notes.filter { it.cropId == crop.id }
                         CropDetailScreen(
                             crop = crop,
                             plan = plan,
-                            completedStepKeys = plannerUiState.completedStepKeys,
-                            actionPoints = cropPoints,
-                            searchRecords = cropSearches,
-                            actionImpactState = actionImpactState,
-                            cropSearchState = cropSearchState,
+                            notes = cropNotes,
+                            noteSaveState = noteSaveState,
+                            geminiUiState = geminiUiState,
                             onBack = { navController.popBackStack() },
                             onSaveSowing = { millis, sown, acres, note ->
                                 plannerViewModel.saveSowingDetails(crop.id, millis, sown, acres, note)
                             },
-                            onToggleStep = { stepId, stepType ->
-                                plannerViewModel.toggleStepCompletion(crop.id, stepId, stepType)
+                            onSaveNote = { section, text, status, onSuccess ->
+                                plannerViewModel.saveMindNote(crop.id, section, text, status, onSuccess)
                             },
-                            onAddActionPoint = { section, text ->
-                                plannerViewModel.addAndAnalyzeActionPoint(crop.id, section, text)
+                            onEditNote = plannerViewModel::editMindNote,
+                            onUpdateNoteStatus = plannerViewModel::updateNoteStatus,
+                            onDeleteNote = plannerViewModel::deleteNote,
+                            onAskGeminiSheet = { sec, text ->
+                                geminiViewModel.inspectPointInSheet(
+                                    crop = crop,
+                                    section = sec,
+                                    pointText = text,
+                                    plan = plan
+                                )
                             },
-                            onUpdateActionDecision = plannerViewModel::updateActionPointDecision,
-                            onDeleteActionPoint = plannerViewModel::deleteActionPoint,
-                            onClearImpactPreview = plannerViewModel::clearImpactPreview,
-                            onSearchCrop = { query ->
-                                plannerViewModel.searchCropInfo(crop.id, query)
+                            onAskGeminiInTab = { sec, text ->
+                                geminiViewModel.askPointImpact(
+                                    crop = crop,
+                                    section = sec,
+                                    pointText = text,
+                                    plan = plan
+                                )
                             },
-                            onPromoteSearchToPlan = plannerViewModel::promoteSearchToPlan,
-                            onDeleteSearch = plannerViewModel::deleteSearchHistory,
-                            onClearSearchState = plannerViewModel::clearSearchResult,
+                            onSendGeminiFollowUp = { q, sec ->
+                                geminiViewModel.sendFollowUp(
+                                    followUpQuestion = q,
+                                    crop = crop,
+                                    section = sec,
+                                    plan = plan
+                                )
+                            },
+                            onClearGeminiConversation = geminiViewModel::clearConversation,
+                            onExportCropPdf = {
+                                activePdfTarget = PdfExportTarget.SingleCrop(crop)
+                            },
+                            onClearSaveState = plannerViewModel::clearNoteSaveState,
                             onDeleteCustomCrop = if (crop.isCustom) {
                                 {
                                     plannerViewModel.deleteCustomCrop(crop.id) {
@@ -411,6 +446,45 @@ fun KrishiPlanApp(
                     }
                 }
             }
+        }
+
+        val currentPdfTarget = activePdfTarget
+        if (currentPdfTarget != null) {
+            PdfExportDialog(
+                target = currentPdfTarget,
+                session = session,
+                crops = plannerUiState.crops,
+                plansByCropId = plannerUiState.plansByCropId,
+                allNotes = plannerUiState.notes,
+                onDismiss = { activePdfTarget = null }
+            )
+        }
+
+        if (geminiUiState.isImpactSheetOpen) {
+            GeminiImpactSheet(
+                uiState = geminiUiState,
+                onDismiss = geminiViewModel::closeImpactSheet,
+                onRetry = {
+                    val crop = geminiUiState.activeCrop
+                    if (crop != null && geminiUiState.activePointText.isNotBlank()) {
+                        geminiViewModel.askPointImpact(
+                            crop = crop,
+                            section = geminiUiState.activeSection,
+                            pointText = geminiUiState.activePointText,
+                            plan = plannerUiState.plansByCropId[crop.id]
+                        )
+                    }
+                },
+                onSendFollowUp = { question ->
+                    val crop = geminiUiState.activeCrop
+                    geminiViewModel.sendFollowUp(
+                        followUpQuestion = question,
+                        crop = crop,
+                        section = geminiUiState.activeSection,
+                        plan = crop?.let { plannerUiState.plansByCropId[it.id] }
+                    )
+                }
+            )
         }
     }
 }

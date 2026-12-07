@@ -27,18 +27,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,8 +63,11 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.ActiveFarmerSession
 import com.example.data.CropCatalog
+import com.example.data.PdfExportScope
+import com.example.model.CropActionPoint
 import com.example.model.CropGuide
 import com.example.model.CropPlanRecord
+import com.example.model.CropSection
 import com.example.model.Season
 import com.example.ui.components.AddCustomCropDialog
 import com.example.ui.components.CropLogoAvatar
@@ -82,20 +85,14 @@ fun HomePlannerScreen(
     uiState: PlannerUiState,
     onSelectSeason: (Season) -> Unit,
     onOpenCrop: (String) -> Unit,
-    onOpenScanner: () -> Unit,
+    onExportCompletePdf: (PdfExportScope) -> Unit,
     onPersistPickedLogo: suspend (android.content.Context, String) -> Result<String>,
     onAddCustomCrop: (
         name: String,
         localName: String,
         season: Season,
-        durationDays: Int,
-        sowingWindow: String,
-        recommendedVarieties: String,
-        seedRatePerAcre: String,
-        spacing: String,
-        npkRatioPerAcre: String,
         logoPath: String,
-        notes: String
+        initialNote: String
     ) -> Unit,
     onDismissError: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -104,19 +101,15 @@ fun HomePlannerScreen(
     var showAddCropDialog by remember { mutableStateOf(false) }
 
     val seasonCrops = uiState.crops.filter { it.season == uiState.selectedSeason }
-    val totalCropsCount = uiState.crops.size
-    val sownCount = uiState.plansByCropId.values.count { it.sown }
-    val totalPoints = uiState.actionPoints.size
+    val totalNotes = uiState.notes.size
 
     if (showAddCropDialog) {
         AddCustomCropDialog(
             initialSeason = uiState.selectedSeason,
             onDismiss = { showAddCropDialog = false },
             onPersistPickedLogo = { uriStr -> onPersistPickedLogo(context, uriStr) },
-            onSaveCrop = { name, localName, season, days, window, varieties, seedRate, spacing, npk, logoPath, notes ->
-                onAddCustomCrop(
-                    name, localName, season, days, window, varieties, seedRate, spacing, npk, logoPath, notes
-                )
+            onSaveCrop = { name, localName, season, logoPath, initialNote ->
+                onAddCustomCrop(name, localName, season, logoPath, initialNote)
                 showAddCropDialog = false
             }
         )
@@ -143,7 +136,7 @@ fun HomePlannerScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "${session.displayName.uppercase()} · 2027–28",
+                            text = "${session.displayName.uppercase()} · ${session.farmLabel.uppercase()}",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -163,14 +156,14 @@ fun HomePlannerScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.CheckCircle,
+                                imageVector = Icons.AutoMirrored.Filled.MenuBook,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "$sownCount/$totalCropsCount Sown · $totalPoints Plans",
+                                text = "$totalNotes Saved Notes",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
@@ -239,58 +232,62 @@ fun HomePlannerScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (uiState.selectedSeason == Season.KHARIF) {
-                            "Kharif 2027 Crops (${seasonCrops.size})"
+                            "Kharif Crop Notebooks (${seasonCrops.size})"
                         } else {
-                            "Rabi 2027–28 Crops (${seasonCrops.size})"
+                            "Rabi Crop Notebooks (${seasonCrops.size})"
                         },
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Tap a crop to open Sowing → Harvest plan",
+                        text = "Tap any crop to write & read your own section notes",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                FilledTonalButton(
-                    onClick = { showAddCropDialog = true },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    modifier = Modifier.testTag("add_crop_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Add Crop")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { onExportCompletePdf(PdfExportScope.ALL_NOTES) },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.testTag("home_export_pdf_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PictureAsPdf,
+                            contentDescription = "Export complete farm plan PDF",
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("PDF")
+                    }
+                    FilledTonalButton(
+                        onClick = { showAddCropDialog = true },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.testTag("add_crop_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Add Crop")
+                    }
                 }
             }
         }
 
         items(seasonCrops, key = { it.id }) { crop ->
             val plan = uiState.plansByCropId[crop.id]
-            val pointCount = uiState.actionPoints.count { it.cropId == crop.id }
-            CropSegmentCard(
+            val cropNotes = uiState.notes.filter { it.cropId == crop.id }
+            CropNotebookCard(
                 crop = crop,
                 plan = plan,
-                completedStepKeys = uiState.completedStepKeys,
-                customPointCount = pointCount,
+                cropNotes = cropNotes,
                 onClick = { onOpenCrop(crop.id) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 640.dp)
             )
-        }
-
-        item {
-            PlantScanQuickBanner(
-                onClick = onOpenScanner,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 640.dp)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }
@@ -314,7 +311,7 @@ private fun SeasonSegmentedToggle(
         ) {
             SeasonTogglePill(
                 title = stringResource(R.string.kharif_title),
-                subtitle = "Soybean · Cotton · Turmeric",
+                subtitle = stringResource(R.string.kharif_subtitle),
                 icon = Icons.Filled.WaterDrop,
                 selected = selectedSeason == Season.KHARIF,
                 accentColor = KharifLeaf,
@@ -325,7 +322,7 @@ private fun SeasonSegmentedToggle(
             )
             SeasonTogglePill(
                 title = stringResource(R.string.rabi_title),
-                subtitle = "Gram · Wheat · Jowar",
+                subtitle = stringResource(R.string.rabi_subtitle),
                 icon = Icons.Filled.WbSunny,
                 selected = selectedSeason == Season.RABI,
                 accentColor = RabiTerracotta,
@@ -406,7 +403,7 @@ private fun SeasonHeroBanner(season: Season) {
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .height(164.dp)
+            .height(148.dp)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Image(
@@ -445,20 +442,12 @@ private fun SeasonHeroBanner(season: Season) {
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = if (isKharif) {
-                        "Monsoon Kharif Guidance 2027"
-                    } else {
-                        "Winter Rabi Guidance 2027–28"
-                    },
+                    text = if (isKharif) "Kharif Crop Notebook" else "Rabi Crop Notebook",
                     style = MaterialTheme.typography.headlineSmall,
                     color = Color.White
                 )
                 Text(
-                    text = if (isKharif) {
-                        "Add yield points, check upside & harm risks, and track sprays for Soybean, Cotton & Turmeric"
-                    } else {
-                        "Moisture sowing, CRI irrigation, custom yield points & pest schedule for Gram, Wheat & Jowar"
-                    },
+                    text = "Only your own notes, plot records, and field points—saved safely by crop & section.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.9f),
                     maxLines = 2,
@@ -470,24 +459,17 @@ private fun SeasonHeroBanner(season: Season) {
 }
 
 @Composable
-private fun CropSegmentCard(
+private fun CropNotebookCard(
     crop: CropGuide,
     plan: CropPlanRecord?,
-    completedStepKeys: Set<String>,
-    customPointCount: Int,
+    cropNotes: List<CropActionPoint>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val totalSteps = 1 + crop.fertilizerSchedule.size + crop.stages.size + crop.spraySchedule.size
-    val doneSteps = completedStepKeys.count { it.startsWith("${crop.id}_") }
-    val progress = if (totalSteps > 0) doneSteps.toFloat() / totalSteps else 0f
-
-    val sowingMillis = plan?.sowingDateMillis ?: CropCatalog.defaultSowingMillis(crop)
     val isSown = plan?.sown == true
-    val daysElapsed = CropCatalog.daysSinceSowing(sowingMillis)
-    val nextSpray = crop.spraySchedule.firstOrNull {
-        !completedStepKeys.contains("${crop.id}_${it.id}")
-    }
+    val hasDate = (plan?.sowingDateMillis ?: 0L) > 0L
+    val sowingDate = plan?.sowingDateMillis ?: 0L
+    val latestNote = cropNotes.firstOrNull()
 
     val isKharif = crop.season == Season.KHARIF
     val accentBg = if (isKharif) KharifTintContainer else RabiTintContainer
@@ -541,8 +523,20 @@ private fun CropSegmentCard(
                                 }
                             }
                         }
+                        val subMeta = buildList {
+                            if (crop.localName.isNotBlank()) add(crop.localName)
+                            add("${cropNotes.size} ${if (cropNotes.size == 1) "note" else "notes"}")
+                            if ((plan?.areaAcres ?: 0.0) > 0.0) {
+                                val acresText = if ((plan?.areaAcres ?: 0.0) % 1.0 == 0.0) {
+                                    "${plan?.areaAcres?.toInt()} ac"
+                                } else {
+                                    "${plan?.areaAcres} ac"
+                                }
+                                add(acresText)
+                            }
+                        }.joinToString(" · ")
                         Text(
-                            text = "${crop.localName} · ${crop.durationDays} days · $customPointCount plan pts",
+                            text = subMeta,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -553,14 +547,14 @@ private fun CropSegmentCard(
                     color = if (isSown) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                     shape = RoundedCornerShape(50)
                 ) {
+                    val statusText = when {
+                        isSown && hasDate -> "Sown · ${CropCatalog.formatDate(sowingDate)}"
+                        isSown -> "Sown"
+                        hasDate -> "Date · ${CropCatalog.formatDate(sowingDate)}"
+                        else -> "Open Notebook"
+                    }
                     Text(
-                        text = if (isSown && daysElapsed >= 0) {
-                            "Sown · Day $daysElapsed"
-                        } else if (isSown) {
-                            "Sown · ${CropCatalog.formatDate(sowingMillis)}"
-                        } else {
-                            "Plan · ${CropCatalog.formatDate(sowingMillis)}"
-                        },
+                        text = statusText,
                         style = MaterialTheme.typography.labelSmall,
                         color = if (isSown) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -568,45 +562,8 @@ private fun CropSegmentCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.CalendarMonth,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = "Window: ${crop.sowingWindow}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = "$doneSteps / $totalSteps steps",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(50)),
-                color = if (isKharif) KharifLeaf else RabiTerracotta,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
-
-            if (nextSpray != null) {
+            if (latestNote != null) {
+                val sectionLabel = CropSection.entries.firstOrNull { it.name == latestNote.sectionName }?.label ?: "Note"
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -614,89 +571,64 @@ private fun CropSegmentCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Next Spray (${nextSpray.dayRangeLabel} · ${CropCatalog.formatOffsetDate(sowingMillis, nextSpray.dayOffset)})",
+                                text = "$sectionLabel · ${CropCatalog.formatDateTime(latestNote.createdAtMillis)}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.secondary
+                                color = MaterialTheme.colorScheme.primary
                             )
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = nextSpray.targetPestOrDisease,
+                                text = latestNote.pointText,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = "Open ${crop.name} plan",
+                            contentDescription = "Open ${crop.name} notebook",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
                     }
                 }
+            } else {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.EditNote,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "No notes yet — tap to write in ${crop.name} notebook",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Open ${crop.name} notebook",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
-        }
-    }
-}
-
-@Composable
-private fun PlantScanQuickBanner(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
-            .testTag("home_plant_scan_banner")
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.CameraAlt,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Check Leaf Deficiency",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                Text(
-                    text = "Upload a plant photo & use voice search to check nutrient deficiencies",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                )
-            }
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = "Open plant deficiency scan",
-                tint = MaterialTheme.colorScheme.onPrimaryContainer
-            )
         }
     }
 }

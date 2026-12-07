@@ -4,37 +4,30 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddTask
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.Recommend
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +36,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,343 +45,240 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.data.CropCatalog
 import com.example.model.CropActionPoint
 import com.example.model.CropGuide
 import com.example.model.CropSection
+import com.example.ui.components.CropLogoAvatar
 import com.example.ui.theme.KharifTintContainer
 import com.example.ui.theme.OnKharifTintContainer
-import com.example.viewmodel.ActionImpactUiState
+import com.example.viewmodel.NoteSaveUiState
 
 @Composable
-fun TradeoffCompareBox(
-    upsideText: String,
-    downsideText: String,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Surface(
-            color = KharifTintContainer.copy(alpha = 0.7f),
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(10.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.ThumbUp,
-                    contentDescription = null,
-                    tint = OnKharifTintContainer,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Front Side (Helps Yield): $upsideText",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = OnKharifTintContainer
-                )
-            }
-        }
-        Surface(
-            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(10.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.WarningAmber,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Downside (Harm Risk): $downsideText",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun CropActionPointsTab(
+fun MindNoteComposerCard(
     crop: CropGuide,
-    initialSection: CropSection,
-    points: List<CropActionPoint>,
-    impactState: ActionImpactUiState,
-    onAnalyzeAndSave: (CropSection, String) -> Unit,
-    onUpdateDecision: (String, String) -> Unit,
-    onDeletePoint: (String) -> Unit,
-    onClearImpactPreview: () -> Unit
-) {
-    var selectedSection by remember(initialSection) { mutableStateOf(initialSection) }
-    var pointText by remember { mutableStateOf("") }
-
-    val quickActionIdeas = listOf(
-        "Sow on BBF ridges & drain rainwater",
-        "Coat bio-culture after chemical seed treatment",
-        "Apply Boron + 0:52:34 at pod/grain fill",
-        "Stop irrigation 15 days before harvest",
-        "Harvest early morning when 90% pods dry"
-    )
-
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.fillMaxSize()
-    ) {
-        item {
-            Surface(
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 640.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.AutoAwesome,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.live_ai_notice),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                }
-            }
-        }
-
-        item {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 640.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Filled.AddTask,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Farmer's Mind Plan: ${crop.name} (Sowing → Harvesting)",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Note down everything in your mind point-by-point from sowing right to harvesting. Every point saves inside ${crop.name} with the Best Option To Do.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Stage / Segment",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CropSection.entries.forEach { section ->
-                            FilterChip(
-                                selected = selectedSection == section,
-                                onClick = { selectedSection = section },
-                                label = { Text(section.label) },
-                                modifier = Modifier.testTag("point_section_${section.name}")
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedTextField(
-                        value = pointText,
-                        onValueChange = {
-                            pointText = it
-                            if (impactState !is ActionImpactUiState.Idle) onClearImpactPreview()
-                        },
-                        label = { Text("Add point to your ${crop.name} plan") },
-                        placeholder = { Text("e.g. From sowing to harvest: ridge sowing, spray timing, harvest moisture...") },
-                        maxLines = 4,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("action_point_input")
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        quickActionIdeas.forEach { idea ->
-                            AssistChip(
-                                onClick = { pointText = idea },
-                                label = { Text(idea, style = MaterialTheme.typography.bodySmall) }
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Button(
-                        onClick = {
-                            onAnalyzeAndSave(selectedSection, pointText)
-                            if (pointText.isNotBlank()) pointText = ""
-                        },
-                        enabled = impactState !is ActionImpactUiState.Analyzing,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("analyze_point_button")
-                    ) {
-                        if (impactState is ActionImpactUiState.Analyzing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Finding Best Option & Impact...")
-                        } else {
-                            Icon(
-                                imageVector = Icons.Filled.AutoAwesome,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Save Point & Find Best Option")
-                        }
-                    }
-                }
-            }
-        }
-
-        if (impactState is ActionImpactUiState.Error) {
-            item {
-                Surface(
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 640.dp)
-                ) {
-                    Text(
-                        text = impactState.message,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(14.dp)
-                    )
-                }
-            }
-        }
-
-        if (points.isEmpty()) {
-            item {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 640.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Lightbulb,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "No mind plan points saved for ${crop.name} yet",
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        Text(
-                            text = "List your sowing-to-harvest ideas above. Each point is saved permanently in ${crop.name} with the Best Option To Do.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-        } else {
-            item {
-                Text(
-                    text = "Point-Wise Sowing → Harvest Plan (${points.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 640.dp)
-                )
-            }
-            itemsIndexed(points, key = { _, item -> item.id }) { index, item ->
-                ActionPointImpactCard(
-                    pointNumber = points.size - index,
-                    item = item,
-                    onUpdateDecision = { decision -> onUpdateDecision(item.id, decision) },
-                    onDelete = { onDeletePoint(item.id) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 640.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun ActionPointImpactCard(
-    pointNumber: Int,
-    item: CropActionPoint,
-    onUpdateDecision: (String) -> Unit,
-    onDelete: () -> Unit,
+    selectedSection: CropSection,
+    onSelectSection: (CropSection) -> Unit,
+    noteSaveState: NoteSaveUiState,
+    onSaveNote: (section: CropSection, text: String, status: String, onSuccess: () -> Unit) -> Unit,
+    onAskGeminiDraft: (section: CropSection, text: String) -> Unit,
+    onClearSaveState: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val sectionLabel = CropSection.entries.firstOrNull { it.name == item.sectionName }?.label ?: item.sectionName
-    val verdictColor = when (item.verdict) {
-        "Recommended" -> KharifTintContainer
-        "Avoid / Modify" -> MaterialTheme.colorScheme.errorContainer
-        else -> MaterialTheme.colorScheme.secondaryContainer
-    }
-    val verdictFg = when (item.verdict) {
-        "Recommended" -> OnKharifTintContainer
-        "Avoid / Modify" -> MaterialTheme.colorScheme.onErrorContainer
-        else -> MaterialTheme.colorScheme.onSecondaryContainer
-    }
+    var pointText by remember { mutableStateOf("") }
+    var saveAsTask by remember { mutableStateOf(false) }
 
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Filled.EditNote,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Write in ${crop.name} Notebook",
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Pick the crop cross-section and write down whatever is in your mind. Saved permanently inside this crop.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = "Cross-Section",
+                style = MaterialTheme.typography.labelLarge
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CropSection.entries.forEach { section ->
+                    FilterChip(
+                        selected = selectedSection == section,
+                        onClick = { onSelectSection(section) },
+                        label = { Text(section.label) },
+                        modifier = Modifier.testTag("point_section_${section.name}")
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedTextField(
+                value = pointText,
+                onValueChange = {
+                    pointText = it
+                    if (noteSaveState !is NoteSaveUiState.Idle) onClearSaveState()
+                },
+                label = { Text("Your note for ${selectedSection.label}") },
+                placeholder = { Text("Write sowing date ideas, fertilizer mix, spray plan, field observation, harvest notes...") },
+                minLines = 3,
+                maxLines = 6,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("action_point_input")
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(
+                    selected = !saveAsTask,
+                    onClick = { saveAsTask = false },
+                    label = { Text("Simple Note") }
+                )
+                FilterChip(
+                    selected = saveAsTask,
+                    onClick = { saveAsTask = true },
+                    label = { Text("Add to My Tasks") }
+                )
+            }
+
+            if (noteSaveState is NoteSaveUiState.Error) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = noteSaveState.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            } else if (noteSaveState is NoteSaveUiState.Saved) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    color = KharifTintContainer,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            tint = OnKharifTintContainer,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Saved to ${noteSaveState.sectionLabel}!",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = OnKharifTintContainer
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = {
+                        val status = if (saveAsTask) "PLANNED" else "NOTE"
+                        onSaveNote(selectedSection, pointText, status) {
+                            pointText = ""
+                        }
+                    },
+                    enabled = noteSaveState !is NoteSaveUiState.Saving,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("analyze_point_button")
+                ) {
+                    if (noteSaveState is NoteSaveUiState.Saving) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Saving...")
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.BookmarkAdd,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Save Note")
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = { onAskGeminiDraft(selectedSection, pointText) },
+                    enabled = pointText.isNotBlank(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier.testTag("draft_ask_gemini_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.AutoAwesome,
+                        contentDescription = "Ask Gemini opinion",
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Gemini")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun NotebookPointCard(
+    pointNumber: Int? = null,
+    item: CropActionPoint,
+    cropForBadge: CropGuide? = null,
+    onOpenCrop: (() -> Unit)? = null,
+    onAskGemini: () -> Unit,
+    onUpdateStatus: (String) -> Unit,
+    onEdit: (CropSection, String) -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val currentSection = CropSection.entries.firstOrNull { it.name == item.sectionName } ?: CropSection.FULL_CYCLE
+    var showEditDialog by remember { mutableStateOf(false) }
+
+    if (showEditDialog) {
+        EditMindNoteDialog(
+            initialSection = currentSection,
+            initialText = item.pointText,
+            onDismiss = { showEditDialog = false },
+            onConfirm = { newSection, newText ->
+                onEdit(newSection, newText)
+                showEditDialog = false
+            }
+        )
+    }
+
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(
+            1.dp,
+            if (item.userDecision == "DONE") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+        ),
         modifier = modifier.testTag("action_point_card_${item.id}")
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -401,45 +292,85 @@ fun ActionPointImpactCard(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Text(
-                            text = "Point #$pointNumber",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                        )
+                    if (pointNumber != null) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primary,
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = "#$pointNumber",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                     Surface(
                         color = MaterialTheme.colorScheme.primaryContainer,
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(
-                            text = sectionLabel,
+                            text = currentSection.label,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         )
                     }
-                    Surface(
-                        color = verdictColor,
-                        shape = RoundedCornerShape(50)
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    FilledTonalButton(
+                        onClick = onAskGemini,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("ask_gemini_point_${item.id}")
                     ) {
-                        Text(
-                            text = item.verdict,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = verdictFg,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        Icon(
+                            imageVector = Icons.Filled.AutoAwesome,
+                            contentDescription = "Ask Gemini opinion on this point",
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Gemini", style = MaterialTheme.typography.labelMedium)
+                    }
+                    IconButton(onClick = { showEditDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Filled.Edit,
+                            contentDescription = "Edit note"
+                        )
+                    }
+                    IconButton(onClick = onDelete) {
+                        Icon(
+                            imageVector = Icons.Filled.DeleteOutline,
+                            contentDescription = "Delete note"
                         )
                     }
                 }
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        imageVector = Icons.Filled.DeleteOutline,
-                        contentDescription = "Delete action point"
+            }
+
+            if (cropForBadge != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                ) {
+                    CropLogoAvatar(crop = cropForBadge, size = 26.dp)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "${cropForBadge.name} (${cropForBadge.season.label})",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f)
                     )
+                    if (onOpenCrop != null) {
+                        TextButton(
+                            onClick = onOpenCrop,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text("Open Crop")
+                        }
+                    }
                 }
             }
 
@@ -458,65 +389,17 @@ fun ActionPointImpactCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = item.pointText,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            if (item.bestOption.isNotBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(10.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Recommend,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Best Option To Do: ${item.bestOption}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Effect on Plant & Farm: ${item.plantEffect}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-            TradeoffCompareBox(
-                upsideText = item.upsideHelps,
-                downsideText = "${item.downsideRisks} (Cause: ${item.possibleCauses})"
-            )
-
             Spacer(modifier = Modifier.height(8.dp))
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Alternative Tip: ${item.alternativeSuggestion}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(10.dp)
+                    text = item.pointText,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(12.dp)
                 )
             }
 
@@ -525,12 +408,12 @@ fun ActionPointImpactCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val decisions = listOf("ALTERNATIVE" to "Best Option", "APPLIED" to "My Plan", "SKIPPED" to "Skip")
-                decisions.forEach { (code, label) ->
+                val statuses = listOf("NOTE" to "Note", "PLANNED" to "Planned", "DONE" to "Done")
+                statuses.forEach { (code, label) ->
                     val selected = item.userDecision == code
                     if (selected) {
                         Button(
-                            onClick = { onUpdateDecision(code) },
+                            onClick = { onUpdateStatus(code) },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -540,7 +423,7 @@ fun ActionPointImpactCard(
                         }
                     } else {
                         OutlinedButton(
-                            onClick = { onUpdateDecision(code) },
+                            onClick = { onUpdateStatus(code) },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -551,4 +434,77 @@ fun ActionPointImpactCard(
             }
         }
     }
+}
+
+@Composable
+fun EditMindNoteDialog(
+    initialSection: CropSection,
+    initialText: String,
+    onDismiss: () -> Unit,
+    onConfirm: (CropSection, String) -> Unit
+) {
+    var section by remember { mutableStateOf(initialSection) }
+    var text by remember { mutableStateOf(initialText) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit Saved Note") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Cross-Section",
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CropSection.entries.forEach { item ->
+                        FilterChip(
+                            selected = section == item,
+                            onClick = { section = item },
+                            label = { Text(item.label) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = {
+                        text = it
+                        errorMsg = null
+                    },
+                    label = { Text("Your Note") },
+                    minLines = 3,
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (!errorMsg.isNullOrBlank()) {
+                    Text(
+                        text = errorMsg.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (text.trim().isEmpty()) {
+                        errorMsg = "Note text cannot be empty."
+                    } else {
+                        onConfirm(section, text.trim())
+                    }
+                }
+            ) {
+                Text("Save Changes")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
 }

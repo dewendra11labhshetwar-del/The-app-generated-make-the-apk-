@@ -6,12 +6,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.CropCatalog
 import com.example.data.FarmingRepository
-import com.example.model.ActionImpactAnalysis
 import com.example.model.CropActionPoint
 import com.example.model.CropGuide
 import com.example.model.CropPlanRecord
-import com.example.model.CropSearchAnswer
-import com.example.model.CropSearchRecord
 import com.example.model.CropSection
 import com.example.model.Season
 import kotlinx.coroutines.CancellationException
@@ -28,25 +25,16 @@ data class PlannerUiState(
     val selectedSeason: Season = Season.KHARIF,
     val crops: List<CropGuide> = CropCatalog.allCrops,
     val plansByCropId: Map<String, CropPlanRecord> = emptyMap(),
-    val completedStepKeys: Set<String> = emptySet(),
-    val actionPoints: List<CropActionPoint> = emptyList(),
-    val searchHistory: List<CropSearchRecord> = emptyList(),
-    val selectedSpraySeasonFilter: Season? = null,
+    val notes: List<CropActionPoint> = emptyList(),
+    val selectedTaskFilter: Season? = null,
     val syncErrorMessage: String? = null
 )
 
-sealed interface ActionImpactUiState {
-    data object Idle : ActionImpactUiState
-    data object Analyzing : ActionImpactUiState
-    data class Ready(val analysis: ActionImpactAnalysis) : ActionImpactUiState
-    data class Error(val message: String) : ActionImpactUiState
-}
-
-sealed interface CropSearchUiState {
-    data object Idle : CropSearchUiState
-    data object Searching : CropSearchUiState
-    data class Success(val answer: CropSearchAnswer) : CropSearchUiState
-    data class Error(val message: String) : CropSearchUiState
+sealed interface NoteSaveUiState {
+    data object Idle : NoteSaveUiState
+    data object Saving : NoteSaveUiState
+    data class Saved(val sectionLabel: String) : NoteSaveUiState
+    data class Error(val message: String) : NoteSaveUiState
 }
 
 class PlannerViewModel(
@@ -54,23 +42,17 @@ class PlannerViewModel(
 ) : ViewModel() {
 
     private val _selectedSeason = MutableStateFlow(Season.KHARIF)
-    private val _spraySeasonFilter = MutableStateFlow<Season?>(null)
+    private val _taskSeasonFilter = MutableStateFlow<Season?>(null)
     private val _mutationError = MutableStateFlow<String?>(null)
-
-    private val _actionImpactState = MutableStateFlow<ActionImpactUiState>(ActionImpactUiState.Idle)
-    val actionImpactState: StateFlow<ActionImpactUiState> = _actionImpactState.asStateFlow()
-
-    private val _cropSearchState = MutableStateFlow<CropSearchUiState>(CropSearchUiState.Idle)
-    val cropSearchState: StateFlow<CropSearchUiState> = _cropSearchState.asStateFlow()
+    private val _noteSaveState = MutableStateFlow<NoteSaveUiState>(NoteSaveUiState.Idle)
+    val noteSaveState: StateFlow<NoteSaveUiState> = _noteSaveState.asStateFlow()
 
     val uiState: StateFlow<PlannerUiState> = combine(
         _selectedSeason,
         repository.observeAllCrops(),
         repository.observeAllPlans(),
-        repository.observeCompletedStepIds(),
         repository.observeActionPoints(),
-        repository.observeSearchHistory(),
-        _spraySeasonFilter,
+        _taskSeasonFilter,
         _mutationError
     ) { values ->
         @Suppress("UNCHECKED_CAST")
@@ -80,23 +62,19 @@ class PlannerViewModel(
         @Suppress("UNCHECKED_CAST")
         val rawPlans = values[2] as Map<String, CropPlanRecord>
         @Suppress("UNCHECKED_CAST")
-        val completedKeys = values[3] as Set<String>
-        @Suppress("UNCHECKED_CAST")
-        val points = values[4] as List<CropActionPoint>
-        @Suppress("UNCHECKED_CAST")
-        val searches = values[5] as List<CropSearchRecord>
-        val sprayFilter = values[6] as Season?
-        val mutationErr = values[7] as String?
+        val savedNotes = values[3] as List<CropActionPoint>
+        val taskFilter = values[4] as Season?
+        val mutationErr = values[5] as String?
 
         val plansByCrop = allCrops.associate { crop ->
             val saved = rawPlans[crop.id]
             val record = saved ?: CropPlanRecord(
                 id = crop.id,
                 cropId = crop.id,
-                sowingDateMillis = CropCatalog.defaultSowingMillis(crop),
+                sowingDateMillis = 0L,
                 sown = false,
-                areaAcres = 2.0,
-                varietyNote = crop.recommendedVarieties.substringBefore(",")
+                areaAcres = 0.0,
+                varietyNote = ""
             )
             crop.id to record
         }
@@ -105,20 +83,18 @@ class PlannerViewModel(
             selectedSeason = season,
             crops = allCrops,
             plansByCropId = plansByCrop,
-            completedStepKeys = completedKeys,
-            actionPoints = points,
-            searchHistory = searches,
-            selectedSpraySeasonFilter = sprayFilter,
+            notes = savedNotes,
+            selectedTaskFilter = taskFilter,
             syncErrorMessage = mutationErr
         )
     }.catch { error ->
         if (error is CancellationException) throw error
-        Log.w(TAG, "Error observing planner data", error)
+        Log.w(TAG, "Error observing notebook data", error)
         emit(
             PlannerUiState(
                 selectedSeason = _selectedSeason.value,
-                selectedSpraySeasonFilter = _spraySeasonFilter.value,
-                syncErrorMessage = error.localizedMessage ?: "Failed to load crop planner data."
+                selectedTaskFilter = _taskSeasonFilter.value,
+                syncErrorMessage = error.localizedMessage ?: "Failed to load crop notebook."
             )
         )
     }.stateIn(
@@ -131,16 +107,16 @@ class PlannerViewModel(
         _selectedSeason.value = season
     }
 
-    fun selectSpraySeasonFilter(season: Season?) {
-        _spraySeasonFilter.value = season
+    fun selectTaskSeasonFilter(season: Season?) {
+        _taskSeasonFilter.value = season
     }
 
     fun clearSyncError() {
         _mutationError.value = null
     }
 
-    fun clearSearchResult() {
-        _cropSearchState.value = CropSearchUiState.Idle
+    fun clearNoteSaveState() {
+        _noteSaveState.value = NoteSaveUiState.Idle
     }
 
     suspend fun persistLogoUri(context: Context, uriString: String): Result<String> =
@@ -150,14 +126,8 @@ class PlannerViewModel(
         name: String,
         localName: String,
         season: Season,
-        durationDays: Int,
-        sowingWindow: String,
-        recommendedVarieties: String,
-        seedRatePerAcre: String,
-        spacing: String,
-        npkRatioPerAcre: String,
         logoPath: String,
-        notes: String,
+        initialNote: String,
         onCreated: (String) -> Unit = {}
     ) {
         viewModelScope.launch {
@@ -166,21 +136,15 @@ class PlannerViewModel(
                 name = name,
                 localName = localName,
                 season = season,
-                durationDays = durationDays,
-                sowingWindow = sowingWindow,
-                recommendedVarieties = recommendedVarieties,
-                seedRatePerAcre = seedRatePerAcre,
-                spacing = spacing,
-                npkRatioPerAcre = npkRatioPerAcre,
                 logoPath = logoPath,
-                notes = notes
+                initialNote = initialNote
             ).fold(
                 onSuccess = { newId ->
                     _selectedSeason.value = season
                     onCreated(newId)
                 },
                 onFailure = { error ->
-                    _mutationError.value = error.localizedMessage ?: "Unable to add custom crop."
+                    _mutationError.value = error.localizedMessage ?: "Unable to add crop."
                 }
             )
         }
@@ -213,123 +177,76 @@ class PlannerViewModel(
                 areaAcres = areaAcres,
                 varietyNote = varietyNote
             ).onFailure { error ->
-                _mutationError.value = error.localizedMessage ?: "Failed to save sowing details."
+                _mutationError.value = error.localizedMessage ?: "Failed to save plot details."
             }
         }
     }
 
-    fun toggleStepCompletion(cropId: String, stepId: String, stepType: String) {
-        viewModelScope.launch {
-            _mutationError.value = null
-            val key = "${cropId}_$stepId"
-            val isDone = uiState.value.completedStepKeys.contains(key)
-            repository.toggleStepCompletion(cropId, stepId, stepType, isDone)
-                .onFailure { error ->
-                    _mutationError.value = error.localizedMessage ?: "Failed to update step status."
-                }
-        }
-    }
-
-    fun addAndAnalyzeActionPoint(
+    fun saveMindNote(
         cropId: String,
         section: CropSection,
-        pointText: String
+        pointText: String,
+        status: String = "NOTE",
+        onSaved: () -> Unit = {}
     ) {
         val clean = pointText.trim()
         if (clean.isBlank()) {
-            _actionImpactState.value = ActionImpactUiState.Error(
-                "Enter your planned farm action or point from sowing to harvesting first."
-            )
+            _noteSaveState.value = NoteSaveUiState.Error("Write your mind point before saving.")
             return
         }
         viewModelScope.launch {
-            _actionImpactState.value = ActionImpactUiState.Analyzing
-            val crop = CropCatalog.byId(cropId, uiState.value.crops)
-            val result = repository.analyzeAndSaveActionPoint(
-                crop = crop,
+            _noteSaveState.value = NoteSaveUiState.Saving
+            repository.saveMindNote(
+                cropId = cropId,
                 section = section,
-                pointText = clean
-            )
-            result.fold(
-                onSuccess = { analysis ->
-                    _actionImpactState.value = ActionImpactUiState.Ready(analysis)
+                pointText = clean,
+                status = status
+            ).fold(
+                onSuccess = {
+                    _noteSaveState.value = NoteSaveUiState.Saved(section.label)
+                    onSaved()
                 },
                 onFailure = { error ->
-                    Log.e(TAG, "Action impact analysis failed", error)
-                    _actionImpactState.value = ActionImpactUiState.Error(
-                        error.localizedMessage ?: "Could not evaluate action plan."
+                    _noteSaveState.value = NoteSaveUiState.Error(
+                        error.localizedMessage ?: "Unable to save note."
                     )
                 }
             )
         }
     }
 
-    fun searchCropInfo(cropId: String, query: String) {
-        val clean = query.trim()
-        if (clean.isBlank()) {
-            _cropSearchState.value = CropSearchUiState.Error("Enter what you want to search first.")
-            return
-        }
-        viewModelScope.launch {
-            _cropSearchState.value = CropSearchUiState.Searching
-            val crop = CropCatalog.byId(cropId, uiState.value.crops)
-            repository.searchAndSaveCropGuidance(crop, clean).fold(
-                onSuccess = { answer ->
-                    _cropSearchState.value = CropSearchUiState.Success(answer)
-                },
-                onFailure = { error ->
-                    Log.e(TAG, "Crop search failed", error)
-                    _cropSearchState.value = CropSearchUiState.Error(
-                        error.localizedMessage ?: "Unable to fetch search result right now."
-                    )
-                }
-            )
-        }
-    }
-
-    fun promoteSearchToPlan(record: CropSearchRecord) {
+    fun editMindNote(
+        pointId: String,
+        section: CropSection,
+        pointText: String
+    ) {
         viewModelScope.launch {
             _mutationError.value = null
-            val crop = CropCatalog.byId(record.cropId, uiState.value.crops)
-            repository.promoteSearchToMindPlan(record, crop)
+            repository.editMindNote(pointId, section, pointText)
                 .onFailure { error ->
-                    _mutationError.value = error.localizedMessage ?: "Failed to save search to crop plan."
+                    _mutationError.value = error.localizedMessage ?: "Failed to update note."
                 }
         }
     }
 
-    fun deleteSearchHistory(searchId: String) {
+    fun updateNoteStatus(pointId: String, status: String) {
         viewModelScope.launch {
             _mutationError.value = null
-            repository.deleteSearchHistory(searchId)
+            repository.updateMindNoteStatus(pointId, status)
                 .onFailure { error ->
-                    _mutationError.value = error.localizedMessage ?: "Failed to delete search entry."
+                    _mutationError.value = error.localizedMessage ?: "Failed to update note status."
                 }
         }
     }
 
-    fun updateActionPointDecision(pointId: String, decision: String) {
+    fun deleteNote(pointId: String) {
         viewModelScope.launch {
             _mutationError.value = null
-            repository.updateActionPointDecision(pointId, decision)
+            repository.deleteMindNote(pointId)
                 .onFailure { error ->
-                    _mutationError.value = error.localizedMessage ?: "Failed to update action decision."
+                    _mutationError.value = error.localizedMessage ?: "Failed to delete note."
                 }
         }
-    }
-
-    fun deleteActionPoint(pointId: String) {
-        viewModelScope.launch {
-            _mutationError.value = null
-            repository.deleteActionPoint(pointId)
-                .onFailure { error ->
-                    _mutationError.value = error.localizedMessage ?: "Failed to delete action point."
-                }
-        }
-    }
-
-    fun clearImpactPreview() {
-        _actionImpactState.value = ActionImpactUiState.Idle
     }
 
     private companion object {

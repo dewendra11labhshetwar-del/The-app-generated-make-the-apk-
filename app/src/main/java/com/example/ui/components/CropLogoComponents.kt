@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddPhotoAlternate
@@ -50,10 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -112,26 +109,18 @@ fun AddCustomCropDialog(
         name: String,
         localName: String,
         season: Season,
-        durationDays: Int,
-        sowingWindow: String,
-        recommendedVarieties: String,
-        seedRatePerAcre: String,
-        spacing: String,
-        npkRatioPerAcre: String,
         logoPath: String,
-        notes: String
+        initialNote: String
     ) -> Unit
 ) {
     val coroutineScope = rememberCoroutineScope()
     var name by remember { mutableStateOf("") }
     var localName by remember { mutableStateOf("") }
     var season by remember { mutableStateOf(initialSeason) }
-    var durationText by remember { mutableStateOf("110") }
-    var sowingWindow by remember { mutableStateOf("") }
-    var varieties by remember { mutableStateOf("") }
-    var npkRatio by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
-    var selectedLogoPath by remember { mutableStateOf("") }
+    var selectedLogoPath by remember {
+        mutableStateOf(if (initialSeason == Season.RABI) "preset:wheat" else "preset:soybean")
+    }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var isCopyingPhoto by remember { mutableStateOf(false) }
 
@@ -161,7 +150,7 @@ fun AddCustomCropDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Add Crop with Picture Logo",
+                text = "Add Crop Notebook",
                 style = MaterialTheme.typography.titleLarge
             )
         },
@@ -297,7 +286,7 @@ fun AddCustomCropDialog(
                 }
 
                 Text(
-                    text = "2. Crop Details (2027–2028)",
+                    text = "2. Crop Details",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -306,13 +295,13 @@ fun AddCustomCropDialog(
                     FilterChip(
                         selected = season == Season.KHARIF,
                         onClick = { season = Season.KHARIF },
-                        label = { Text("Kharif 2027") },
+                        label = { Text("Kharif") },
                         modifier = Modifier.testTag("add_crop_kharif")
                     )
                     FilterChip(
                         selected = season == Season.RABI,
                         onClick = { season = Season.RABI },
-                        label = { Text("Rabi 2027–28") },
+                        label = { Text("Rabi") },
                         modifier = Modifier.testTag("add_crop_rabi")
                     )
                 }
@@ -331,49 +320,11 @@ fun AddCustomCropDialog(
                         .testTag("add_crop_name_input")
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = localName,
-                        onValueChange = { localName = it },
-                        label = { Text("Local Name") },
-                        placeholder = { Text("e.g. Makka") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = durationText,
-                        onValueChange = { raw ->
-                            durationText = raw.filter { it.isDigit() }.take(3)
-                        },
-                        label = { Text("Days") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.width(88.dp)
-                    )
-                }
-
                 OutlinedTextField(
-                    value = sowingWindow,
-                    onValueChange = { sowingWindow = it },
-                    label = { Text("Sowing Window (Optional)") },
-                    placeholder = { Text("e.g. 20 Jun – 10 Jul 2027") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = varieties,
-                    onValueChange = { varieties = it },
-                    label = { Text("Variety / Hybrid (Optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = npkRatio,
-                    onValueChange = { npkRatio = it },
-                    label = { Text("NPK / Acre (Optional)") },
-                    placeholder = { Text("e.g. 40:20:20 kg NPK/acre") },
+                    value = localName,
+                    onValueChange = { localName = it },
+                    label = { Text("Local Name (Optional)") },
+                    placeholder = { Text("e.g. Makka / Kanda") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -381,9 +332,9 @@ fun AddCustomCropDialog(
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Initial Mind Note (Sowing → Harvest)") },
-                    placeholder = { Text("e.g. Raise beds, drip spacing, harvest dry...") },
-                    maxLines = 2,
+                    label = { Text("First Mind Note (Optional)") },
+                    placeholder = { Text("Write any note you want saved for this crop...") },
+                    maxLines = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -426,17 +377,10 @@ fun AddCustomCropDialog(
                         errorMsg = "Please enter the crop name."
                         return@Button
                     }
-                    val days = durationText.toIntOrNull() ?: 110
                     onSaveCrop(
                         cleanName,
                         localName,
                         season,
-                        days,
-                        sowingWindow,
-                        varieties,
-                        "",
-                        "",
-                        npkRatio,
                         selectedLogoPath,
                         notes
                     )

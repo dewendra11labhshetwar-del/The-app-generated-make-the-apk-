@@ -146,6 +146,9 @@ interface CropPlanDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertActionPoint(point: CropActionPointEntity): Long
 
+    @Query("UPDATE crop_action_points SET sectionName = :sectionName, pointText = :pointText WHERE id = :id")
+    suspend fun updateActionPointContent(id: Long, sectionName: String, pointText: String)
+
     @Query("UPDATE crop_action_points SET userDecision = :decision WHERE id = :id")
     suspend fun updateActionPointDecision(id: Long, decision: String)
 
