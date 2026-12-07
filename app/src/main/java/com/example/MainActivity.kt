@@ -220,6 +220,7 @@ fun KrishiPlanApp(
     val noteSaveState by plannerViewModel.noteSaveState.collectAsStateWithLifecycle()
     val geminiUiState by geminiViewModel.uiState.collectAsStateWithLifecycle()
     var activePdfTarget by remember { mutableStateOf<PdfExportTarget?>(null) }
+    var pendingWebSearchQuery by remember { mutableStateOf<String?>(null) }
 
     val showTopLevelNav = currentRoute in setOf(ROUTE_HOME, ROUTE_NOTES, ROUTE_TASKS, ROUTE_GEMINI)
 
@@ -375,6 +376,8 @@ fun KrishiPlanApp(
                             plansByCropId = plannerUiState.plansByCropId,
                             savedNotes = plannerUiState.notes,
                             geminiUiState = geminiUiState,
+                            initialWebQuery = pendingWebSearchQuery,
+                            onConsumeInitialWebQuery = { pendingWebSearchQuery = null },
                             onAskGemini = geminiViewModel::askPointImpact,
                             onSendFollowUp = geminiViewModel::sendFollowUp,
                             onClearConversation = geminiViewModel::clearConversation
@@ -480,6 +483,11 @@ fun KrishiPlanApp(
                             plan = plannerUiState.plansByCropId[crop.id]
                         )
                     }
+                },
+                onSearchInternet = { query ->
+                    geminiViewModel.closeImpactSheet()
+                    pendingWebSearchQuery = query
+                    navigateTopLevel(ROUTE_GEMINI)
                 },
                 onSendFollowUp = { question ->
                     val crop = geminiUiState.activeCrop

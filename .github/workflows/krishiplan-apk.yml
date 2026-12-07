@@ -62,8 +62,7 @@ jobs:
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
           fi
           if [ ! -f app/google-services.json ]; then
-            echo "::error::app/google-services.json is missing! Gemini requires app/google-services.json. Push app/google-services.json to GitHub or add it as the GOOGLE_SERVICES_JSON repository secret."
-            exit 1
+            echo "::warning::app/google-services.json is not in the GitHub repo. Building KrishiPlan.apk with In-App Internet Search enabled; add GOOGLE_SERVICES_JSON secret to also enable Gemini inside GitHub-built APKs."
           fi
           if [ ! -f .env ] && [ -f .env.example ]; then
             cp .env.example .env

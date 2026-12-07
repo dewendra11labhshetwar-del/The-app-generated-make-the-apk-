@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -59,6 +60,7 @@ fun GeminiImpactSheet(
     uiState: GeminiAdvisorUiState,
     onDismiss: () -> Unit,
     onRetry: () -> Unit,
+    onSearchInternet: (String) -> Unit,
     onSendFollowUp: (String) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -112,14 +114,35 @@ fun GeminiImpactSheet(
                         )
                     }
                 }
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.testTag("close_gemini_sheet_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = "Close Gemini advice"
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val searchQuery = buildString {
+                        uiState.activeCrop?.name?.let { append("$it ") }
+                        append(uiState.activePointText)
+                    }.trim()
+                    if (searchQuery.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = { onSearchInternet(searchQuery) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.testTag("sheet_search_internet_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Language,
+                                contentDescription = "Search internet",
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Web")
+                        }
+                    }
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.testTag("close_gemini_sheet_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Close Gemini advice"
+                        )
+                    }
                 }
             }
 
@@ -188,14 +211,29 @@ fun GeminiImpactSheet(
                                 )
                                 if (uiState.activePointText.isNotBlank()) {
                                     Spacer(modifier = Modifier.height(8.dp))
-                                    OutlinedButton(onClick = onRetry) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Refresh,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Try Again")
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(onClick = onRetry) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Refresh,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Try Again")
+                                        }
+                                        val q = buildString {
+                                            uiState.activeCrop?.name?.let { append("$it ") }
+                                            append(uiState.activePointText)
+                                        }.trim()
+                                        Button(onClick = { onSearchInternet(q) }) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Language,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Search Internet")
+                                        }
                                     }
                                 }
                             }
