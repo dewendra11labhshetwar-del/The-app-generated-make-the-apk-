@@ -4,7 +4,11 @@
     <string name="nav_home">Crops</string>
     <string name="nav_notes">All Notes</string>
     <string name="nav_tasks">My Tasks</string>
-    <string name="nav_gemini">Gemini &amp; Web</string>
+    <string name="nav_gemini">Krishi AI</string>
+    <string name="plant_scan_title">Plant Deficiency Lab</string>
+    <string name="plant_scan_upload">Upload Photo</string>
+    <string name="plant_scan_camera">Take Photo</string>
+    <string name="plant_scan_analyze">Analyze with Krishi AI</string>
     <string name="kharif_title">Kharif</string>
     <string name="kharif_subtitle">Monsoon Season</string>
     <string name="rabi_title">Rabi</string>

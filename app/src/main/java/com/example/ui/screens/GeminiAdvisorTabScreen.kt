@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Biotech
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material3.Button
@@ -55,6 +56,8 @@ import com.example.model.CropActionPoint
 import com.example.model.CropGuide
 import com.example.model.CropPlanRecord
 import com.example.model.CropSection
+import com.example.model.PlantDiagnosisUiState
+import com.example.model.PlantPartScope
 import com.example.ui.components.CropLogoAvatar
 import com.example.ui.components.GeminiTurnCard
 import com.example.ui.components.InAppWebSearchView
@@ -67,23 +70,37 @@ fun GeminiAdvisorWorkspace(
     plansByCropId: Map<String, CropPlanRecord>,
     savedNotes: List<CropActionPoint>,
     geminiUiState: GeminiAdvisorUiState,
+    plantUiState: PlantDiagnosisUiState = PlantDiagnosisUiState(),
     lockedCrop: CropGuide? = null,
     initialSection: CropSection = CropSection.FULL_CYCLE,
+    initialAdvisorTab: Int? = null,
+    onConsumeInitialAdvisorTab: () -> Unit = {},
     initialWebQuery: String? = null,
     onConsumeInitialWebQuery: () -> Unit = {},
     onAskGemini: (crop: CropGuide, section: CropSection, pointText: String, plan: CropPlanRecord?) -> Unit,
     onSendFollowUp: (question: String, crop: CropGuide?, section: CropSection, plan: CropPlanRecord?) -> Unit,
     onClearConversation: () -> Unit,
+    onSelectPlantPhoto: (String?) -> Unit = {},
+    onAnalyzePlantPhoto: (crop: CropGuide?, part: PlantPartScope, fieldNote: String) -> Unit = { _, _, _ -> },
+    onSendPlantFollowUp: (String) -> Unit = {},
+    onClearPlantDiagnosis: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    // 0 = Gemini AI Opinion, 1 = Full Internet Web Search
+    // 0 = Gemini Opinion, 1 = Plant Deficiency Lab, 2 = Internet Search
     var activeModeTab by remember { mutableIntStateOf(0) }
     var webSearchSeed by remember { mutableStateOf("") }
+
+    LaunchedEffect(initialAdvisorTab) {
+        if (initialAdvisorTab != null && initialAdvisorTab in 0..2) {
+            activeModeTab = initialAdvisorTab
+            onConsumeInitialAdvisorTab()
+        }
+    }
 
     LaunchedEffect(initialWebQuery) {
         if (!initialWebQuery.isNullOrBlank()) {
             webSearchSeed = initialWebQuery
-            activeModeTab = 1
+            activeModeTab = 2
             onConsumeInitialWebQuery()
         }
     }
@@ -124,8 +141,8 @@ fun GeminiAdvisorWorkspace(
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Gemini Opinion")
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("Advisor", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 },
                 modifier = Modifier.testTag("mode_tab_gemini")
@@ -136,12 +153,28 @@ fun GeminiAdvisorWorkspace(
                 text = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
+                            imageVector = Icons.Filled.Biotech,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("Plant Lab", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                },
+                modifier = Modifier.testTag("mode_tab_plant_lab")
+            )
+            Tab(
+                selected = activeModeTab == 2,
+                onClick = { activeModeTab = 2 },
+                text = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
                             imageVector = Icons.Filled.Language,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Internet Search")
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("Web Search", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 },
                 modifier = Modifier.testTag("mode_tab_web")
@@ -149,6 +182,21 @@ fun GeminiAdvisorWorkspace(
         }
 
         if (activeModeTab == 1) {
+            PlantDiagnosisWorkspace(
+                crops = crops,
+                lockedCrop = lockedCrop,
+                plantUiState = plantUiState,
+                onSelectPhoto = onSelectPlantPhoto,
+                onAnalyzePhoto = onAnalyzePlantPhoto,
+                onSendFollowUp = onSendPlantFollowUp,
+                onClearDiagnosis = onClearPlantDiagnosis,
+                onSearchResearchOnline = { query ->
+                    webSearchSeed = query
+                    activeModeTab = 2
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+        } else if (activeModeTab == 2) {
             val defaultCropQuery = if (webSearchSeed.isNotBlank()) {
                 webSearchSeed
             } else if (promptDraft.isNotBlank()) {
@@ -344,7 +392,7 @@ fun GeminiAdvisorWorkspace(
                                 OutlinedButton(
                                     onClick = {
                                         webSearchSeed = "${selectedCrop?.name.orEmpty()} $promptDraft".trim()
-                                        activeModeTab = 1
+                                        activeModeTab = 2
                                     },
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                     modifier = Modifier.testTag("gemini_workspace_web_button")
@@ -440,7 +488,7 @@ fun GeminiAdvisorWorkspace(
                                     Button(
                                         onClick = {
                                             webSearchSeed = "${selectedCrop?.name.orEmpty()} $promptDraft".trim()
-                                            activeModeTab = 1
+                                            activeModeTab = 2
                                         }
                                     ) {
                                         Icon(

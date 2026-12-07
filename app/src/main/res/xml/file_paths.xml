@@ -3,6 +3,9 @@
     <cache-path
         name="pdf_exports"
         path="pdfs/" />
+    <cache-path
+        name="plant_scans"
+        path="plant_scans/" />
     <files-path
         name="saved_pdfs"
         path="pdfs/" />

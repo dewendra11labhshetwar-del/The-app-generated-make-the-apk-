@@ -75,6 +75,7 @@ import com.example.viewmodel.AuthUiState
 import com.example.viewmodel.AuthViewModel
 import com.example.viewmodel.GeminiAdvisorViewModel
 import com.example.viewmodel.PlannerViewModel
+import com.example.viewmodel.PlantDiagnosisViewModel
 
 const val ROUTE_HOME = "home"
 const val ROUTE_NOTES = "notes"
@@ -216,10 +217,22 @@ fun KrishiPlanApp(
         }
     )
 
+    val plantViewModel: PlantDiagnosisViewModel = viewModel(
+        key = "plant_${session.uid}",
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY])
+                PlantDiagnosisViewModel(app)
+            }
+        }
+    )
+
     val plannerUiState by plannerViewModel.uiState.collectAsStateWithLifecycle()
     val noteSaveState by plannerViewModel.noteSaveState.collectAsStateWithLifecycle()
     val geminiUiState by geminiViewModel.uiState.collectAsStateWithLifecycle()
+    val plantUiState by plantViewModel.uiState.collectAsStateWithLifecycle()
     var activePdfTarget by remember { mutableStateOf<PdfExportTarget?>(null) }
+    var pendingAdvisorTab by remember { mutableStateOf<Int?>(null) }
     var pendingWebSearchQuery by remember { mutableStateOf<String?>(null) }
 
     val showTopLevelNav = currentRoute in setOf(ROUTE_HOME, ROUTE_NOTES, ROUTE_TASKS, ROUTE_GEMINI)
@@ -301,6 +314,10 @@ fun KrishiPlanApp(
                                 plannerViewModel.clearNoteSaveState()
                                 navController.navigate("$ROUTE_CROP_DETAIL/$cropId")
                             },
+                            onOpenPlantLab = {
+                                pendingAdvisorTab = 1
+                                navigateTopLevel(ROUTE_GEMINI)
+                            },
                             onExportCompletePdf = { scope ->
                                 activePdfTarget = PdfExportTarget.FarmOverview(scope)
                             },
@@ -376,11 +393,18 @@ fun KrishiPlanApp(
                             plansByCropId = plannerUiState.plansByCropId,
                             savedNotes = plannerUiState.notes,
                             geminiUiState = geminiUiState,
+                            plantUiState = plantUiState,
+                            initialAdvisorTab = pendingAdvisorTab,
+                            onConsumeInitialAdvisorTab = { pendingAdvisorTab = null },
                             initialWebQuery = pendingWebSearchQuery,
                             onConsumeInitialWebQuery = { pendingWebSearchQuery = null },
                             onAskGemini = geminiViewModel::askPointImpact,
                             onSendFollowUp = geminiViewModel::sendFollowUp,
-                            onClearConversation = geminiViewModel::clearConversation
+                            onClearConversation = geminiViewModel::clearConversation,
+                            onSelectPlantPhoto = plantViewModel::setSelectedPhoto,
+                            onAnalyzePlantPhoto = plantViewModel::analyzePlantPhoto,
+                            onSendPlantFollowUp = plantViewModel::sendFollowUp,
+                            onClearPlantDiagnosis = plantViewModel::clearDiagnosis
                         )
                     }
                     composable(
@@ -403,6 +427,7 @@ fun KrishiPlanApp(
                             notes = cropNotes,
                             noteSaveState = noteSaveState,
                             geminiUiState = geminiUiState,
+                            plantUiState = plantUiState,
                             onBack = { navController.popBackStack() },
                             onSaveSowing = { millis, sown, acres, note ->
                                 plannerViewModel.saveSowingDetails(crop.id, millis, sown, acres, note)
@@ -438,6 +463,10 @@ fun KrishiPlanApp(
                                 )
                             },
                             onClearGeminiConversation = geminiViewModel::clearConversation,
+                            onSelectPlantPhoto = plantViewModel::setSelectedPhoto,
+                            onAnalyzePlantPhoto = plantViewModel::analyzePlantPhoto,
+                            onSendPlantFollowUp = plantViewModel::sendFollowUp,
+                            onClearPlantDiagnosis = plantViewModel::clearDiagnosis,
                             onExportCropPdf = {
                                 activePdfTarget = PdfExportTarget.SingleCrop(crop)
                             },

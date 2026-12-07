@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Biotech
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -63,6 +64,8 @@ import com.example.model.CropActionPoint
 import com.example.model.CropGuide
 import com.example.model.CropPlanRecord
 import com.example.model.CropSection
+import com.example.model.PlantDiagnosisUiState
+import com.example.model.PlantPartScope
 import com.example.ui.components.CropLogoAvatar
 import com.example.viewmodel.GeminiAdvisorUiState
 import com.example.viewmodel.NoteSaveUiState
@@ -75,6 +78,7 @@ fun CropDetailScreen(
     notes: List<CropActionPoint>,
     noteSaveState: NoteSaveUiState,
     geminiUiState: GeminiAdvisorUiState,
+    plantUiState: PlantDiagnosisUiState = PlantDiagnosisUiState(),
     onBack: () -> Unit,
     onSaveSowing: (sowingMillis: Long, sown: Boolean, areaAcres: Double, varietyNote: String) -> Unit,
     onSaveNote: (section: CropSection, text: String, status: String, onSuccess: () -> Unit) -> Unit,
@@ -85,6 +89,10 @@ fun CropDetailScreen(
     onAskGeminiInTab: (section: CropSection, text: String) -> Unit,
     onSendGeminiFollowUp: (question: String, section: CropSection) -> Unit,
     onClearGeminiConversation: () -> Unit,
+    onSelectPlantPhoto: (String?) -> Unit = {},
+    onAnalyzePlantPhoto: (crop: CropGuide?, part: PlantPartScope, fieldNote: String) -> Unit = { _, _, _ -> },
+    onSendPlantFollowUp: (String) -> Unit = {},
+    onClearPlantDiagnosis: () -> Unit = {},
     onExportCropPdf: () -> Unit,
     onClearSaveState: () -> Unit,
     onDeleteCustomCrop: (() -> Unit)? = null,
@@ -92,6 +100,7 @@ fun CropDetailScreen(
 ) {
     // Tab 0 = All Notes, Tabs 1..N = CropSection.entries
     var selectedTabIndex by remember { mutableIntStateOf(0) }
+    var requestedAdvisorSubTab by remember { mutableStateOf<Int?>(null) }
     var composerSection by remember { mutableStateOf(CropSection.FULL_CYCLE) }
     var searchText by remember { mutableStateOf("") }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -201,6 +210,19 @@ fun CropDetailScreen(
                 },
                 actions = {
                     IconButton(
+                        onClick = {
+                            requestedAdvisorSubTab = 1
+                            selectedTabIndex = sectionTabs.size
+                        },
+                        modifier = Modifier.testTag("crop_scan_plant_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Biotech,
+                            contentDescription = "Scan ${crop.name} leaf deficiency",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    IconButton(
                         onClick = onExportCropPdf,
                         modifier = Modifier.testTag("crop_export_pdf_button")
                     ) {
@@ -284,11 +306,18 @@ fun CropDetailScreen(
                     plansByCropId = mapOf(crop.id to plan),
                     savedNotes = notes,
                     geminiUiState = geminiUiState,
+                    plantUiState = plantUiState,
                     lockedCrop = crop,
                     initialSection = composerSection,
+                    initialAdvisorTab = requestedAdvisorSubTab,
+                    onConsumeInitialAdvisorTab = { requestedAdvisorSubTab = null },
                     onAskGemini = { _, sec, txt, _ -> onAskGeminiInTab(sec, txt) },
                     onSendFollowUp = { q, _, sec, _ -> onSendGeminiFollowUp(q, sec) },
                     onClearConversation = onClearGeminiConversation,
+                    onSelectPlantPhoto = onSelectPlantPhoto,
+                    onAnalyzePlantPhoto = onAnalyzePlantPhoto,
+                    onSendPlantFollowUp = onSendPlantFollowUp,
+                    onClearPlantDiagnosis = onClearPlantDiagnosis,
                     modifier = Modifier.fillMaxSize()
                 )
             } else {

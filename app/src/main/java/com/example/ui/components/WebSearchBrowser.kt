@@ -186,11 +186,27 @@ fun InAppWebSearchView(
                     )
                     AssistChip(
                         onClick = {
-                            val q = queryDraft.ifBlank { "crop advisory" }
-                            targetUrl = "https://en.wikipedia.org/w/index.php?search=${Uri.encode(q)}"
+                            val q = queryDraft.ifBlank { "plant nutrient deficiency foliar research" }
+                            targetUrl = "https://scholar.google.com/scholar?q=${Uri.encode(q)}"
                             webViewRef?.loadUrl(targetUrl)
                         },
-                        label = { Text("Wikipedia") }
+                        label = { Text("Google Scholar") }
+                    )
+                    AssistChip(
+                        onClick = {
+                            val q = queryDraft.ifBlank { "crop nutrient management ICAR" }
+                            targetUrl = "https://www.google.com/search?q=${Uri.encode("site:icar.org.in $q")}"
+                            webViewRef?.loadUrl(targetUrl)
+                        },
+                        label = { Text("ICAR Research") }
+                    )
+                    AssistChip(
+                        onClick = {
+                            val q = queryDraft.ifBlank { "crop nutrition deficiency" }
+                            targetUrl = "https://www.google.com/search?q=${Uri.encode("site:fao.org $q")}"
+                            webViewRef?.loadUrl(targetUrl)
+                        },
+                        label = { Text("FAO") }
                     )
                     AssistChip(
                         onClick = {
@@ -201,10 +217,11 @@ fun InAppWebSearchView(
                     )
                     AssistChip(
                         onClick = {
-                            targetUrl = "https://icar.org.in"
+                            val q = queryDraft.ifBlank { "crop advisory" }
+                            targetUrl = "https://en.wikipedia.org/w/index.php?search=${Uri.encode(q)}"
                             webViewRef?.loadUrl(targetUrl)
                         },
-                        label = { Text("ICAR Krishi") }
+                        label = { Text("Wikipedia") }
                     )
                     AssistChip(
                         onClick = {
