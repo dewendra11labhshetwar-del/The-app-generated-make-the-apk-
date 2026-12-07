@@ -207,7 +207,13 @@ fun KrishiPlanApp(
     )
 
     val geminiViewModel: GeminiAdvisorViewModel = viewModel(
-        key = "gemini_${session.uid}"
+        key = "gemini_${session.uid}",
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY])
+                GeminiAdvisorViewModel(app)
+            }
+        }
     )
 
     val plannerUiState by plannerViewModel.uiState.collectAsStateWithLifecycle()

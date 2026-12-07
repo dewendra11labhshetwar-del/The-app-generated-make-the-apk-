@@ -1,9 +1,11 @@
 package com.example.viewmodel
 
+import android.app.Application
 import android.util.Log
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.CropCatalog
+import com.example.data.ensureFirebaseInitialized
 import com.example.model.CropGuide
 import com.example.model.CropPlanRecord
 import com.example.model.CropSection
@@ -66,7 +68,7 @@ data class GeminiAdvisorUiState(
     val isImpactSheetOpen: Boolean = false
 )
 
-class GeminiAdvisorViewModel : ViewModel() {
+class GeminiAdvisorViewModel(application: Application) : AndroidViewModel(application) {
 
     private val systemPrompt: Content = content {
         text(
@@ -213,6 +215,19 @@ class GeminiAdvisorViewModel : ViewModel() {
             return
         }
 
+        if (!ensureFirebaseInitialized(getApplication())) {
+            _uiState.update {
+                it.copy(
+                    activeCrop = crop,
+                    activeSection = section,
+                    activePointText = cleanPoint,
+                    isLoading = false,
+                    errorMessage = "Firebase is not configured in this APK build (google-services.json was missing when compiled). Download the APK from AI Studio or include app/google-services.json in your GitHub repository."
+                )
+            }
+            return
+        }
+
         activeJob?.cancel()
         chatHistory.clear()
 
@@ -329,6 +344,16 @@ class GeminiAdvisorViewModel : ViewModel() {
     ) {
         val cleanQuestion = followUpQuestion.trim()
         if (cleanQuestion.isEmpty()) return
+
+        if (!ensureFirebaseInitialized(getApplication())) {
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    errorMessage = "Firebase is not configured in this APK build (google-services.json was missing when compiled). Download the APK from AI Studio or include app/google-services.json in your GitHub repository."
+                )
+            }
+            return
+        }
 
         if (chatHistory.isEmpty() && crop != null) {
             askPointImpact(crop = crop, section = section, pointText = cleanQuestion, plan = plan)
